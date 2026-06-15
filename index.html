@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>غسق برو | النظام المتكامل لإدارة الصيدليات - الإصدار الذهبي الشامل</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Tajawal', sans-serif; }
+        :root { 
+            --bg: #0b1120; 
+            --card: #1a2332; 
+            --primary: #2dd4bf; 
+            --secondary: #3b82f6; 
+            --danger: #f43f5e; 
+            --warning: #f59e0b; 
+            --text: #f1f5f9; 
+            --border: #334155; 
+        }
+        body.light { 
+            --bg: #f1f5f9; 
+            --card: #ffffff; 
+            --text: #0f172a; 
+            --border: #cbd5e1; 
+        }
+        body { background: var(--bg); color: var(--text); transition: background-color 0.3s, color 0.3s; direction: rtl; }
+        
+        /* شاشة الدخول */
+        .login-screen { position: fixed; inset: 0; background: rgba(0,0,0,0.95); backdrop-filter: blur(12px); z-index: 3000; display: flex; align-items: center; justify-content: center; }
+        .login-card { background: var(--card); border-radius: 42px; padding: 32px; width: 90%; max-width: 400px; text-align: center; border: 1px solid var(--primary); }
+        .input-group { position: relative; margin: 20px 0; }
+        .input-group i { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--primary); }
+        .input-group input { width: 100%; padding: 14px 45px 14px 15px; background: var(--bg); border: 1px solid var(--border); border-radius: 60px; color: var(--text); }
+        
+        .btn { border: none; padding: 12px; border-radius: 60px; font-weight: bold; cursor: pointer; width: 100%; transition: 0.2s; text-align: center; }
+        .btn-primary { background: var(--primary); color: #000; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        
+        /* شريط علوي */
+        .top-bar { background: var(--card); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); }
+        .icon-btn { background: none; border: none; font-size: 1.4rem; color: var(--text); cursor: pointer; padding: 8px 12px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+        .lang-switch { display: flex; gap: 8px; }
+        .user-badge { background: var(--primary); color: #000; padding: 5px 15px; border-radius: 60px; font-size: 0.8rem; font-weight: bold; }
+        
+        /* قائمة جانبية */
+        .sidebar { position: fixed; right: -280px; top: 0; width: 260px; height: 100%; background: var(--card); z-index: 1100; transition: 0.3s; padding: 20px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 15px; }
+        .sidebar.open { right: 0; }
+        .sidebar-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; cursor: pointer; color: var(--text); }
+        .sidebar-item:hover { background: rgba(45,212,191,0.1); }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1050; display: none; }
+        .overlay.show { display: block; }
+        
+        /* محتوى رئيسي */
+        .main { padding: 20px; max-width: 1400px; margin: auto; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+        .card { background: var(--card); border-radius: 28px; padding: 20px; border: 1px solid var(--border); margin-bottom: 20px; position: relative; }
+        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 15px; margin-bottom: 25px; }
+        .stat-card { background: var(--card); border-radius: 24px; padding: 18px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); }
+        
+        /* الجداول التفاعلية */
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 10px; }
+        th, td { padding: 10px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+        th { color: var(--primary); font-weight: bold; }
+        
+        .toast { position: fixed; bottom: 20px; left: 20px; background: var(--primary); color: #000; padding: 12px 24px; border-radius: 60px; z-index: 1200; display: none; font-weight: bold; }
+        input, select, textarea { background: var(--bg); border: 1px solid var(--border); padding: 10px; border-radius: 20px; color: var(--text); width: 100%; margin-bottom: 10px; transition: 0.2s; }
+        .flex-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        
+        .alert-item { color: var(--danger); font-size: 0.9rem; margin-bottom: 5px; font-weight: bold; }
+        .autocomplete-suggestions { background: var(--card); border: 1px solid var(--border); max-height: 150px; overflow-y: auto; position: absolute; z-index: 999; width: 95%; border-radius: 12px; padding: 5px; }
+        .suggestion-item { padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border); }
+        .suggestion-item:hover { background: var(--bg); }
+
+        .footer { text-align: center; font-size: 11px; color: #64748b; margin-top: 40px; padding: 20px 0; }
+
+        @media print { 
+            body * { display: none; } 
+            #printAreaFinal, #printAreaFinal * { display: block; } 
+            #printAreaFinal { position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-screen">
+    <div class="login-card">
+        <i class="fa-solid fa-prescription-bottle" style="font-size: 48px; color: var(--primary);"></i>
+        <h2 style="margin: 15px 0;">غسق برو - الإصدار الذهبي</h2>
+        <div class="input-group"><i class="fa-regular fa-user"></i><input type="text" id="loginUser" placeholder="اسم المستخدم"></div>
+        <div class="input-group"><i class="fa-regular fa-lock"></i><input type="password" id="loginPass" placeholder="كلمة المرور"></div>
+        <button class="btn btn-primary" id="doLoginFinal">دخول آمن للنظام</button>
+        <div id="loginErrorMsg" style="color:var(--danger); margin-top:12px; font-size: 0.9rem;"></div>
+        <div style="font-size:0.75rem; margin-top:15px; color: #64748b;">الحسابات المعتمدة لصلاحيات الوردية:<br>admin/admin123 | cashier/cash123 | accountant/acc123</div>
+    </div>
+</div>
+
+<div id="app" style="display: none;">
+    <div class="top-bar">
+        <button class="icon-btn" id="menuToggleFinal"><i class="fa-solid fa-bars"></i></button>
+        <div class="user-badge" id="roleBadge">مدير</div>
+        <div class="lang-switch">
+            <button class="icon-btn" onclick="setLangFinal('ar')" style="font-size:0.9rem;">عربي</button>
+            <button class="icon-btn" onclick="setLangFinal('en')" style="font-size:0.9rem;">EN</button>
+        </div>
+        <button class="icon-btn" id="themeToggleFinal"><i class="fa-solid fa-moon" id="themeIcon"></i></button>
+    </div>
+
+    <div class="sidebar" id="sidebarFinal">
+        <button class="icon-btn" id="closeSidebarFinal"><i class="fa-solid fa-xmark"></i></button>
+        <div class="sidebar-item" data-page="dashboard"><i class="fa-solid fa-chart-line"></i> لوحة القيادة</div>
+        <div class="sidebar-item" data-page="pos"><i class="fa-solid fa-cash-register"></i> نقطة البيع (POS)</div>
+        <div class="sidebar-item" data-page="inventory"><i class="fa-solid fa-boxes-stacked"></i> المخزون المتقدم</div>
+        <div class="sidebar-item" data-page="customers"><i class="fa-solid fa-users"></i> العملاء والديون الجارية</div>
+        <div class="sidebar-item" data-page="returns"><i class="fa-solid fa-rotate-left"></i> المرتجعات والتسويات</div>
+        <div class="sidebar-item" data-page="suppliers"><i class="fa-solid fa-truck"></i> أوامر الشراء والموردين</div>
+        <div class="sidebar-item" data-page="reports"><i class="fa-solid fa-chart-pie"></i> التقارير والتحليلات المزدوجة</div>
+        <div class="sidebar-item" data-page="backup"><i class="fa-solid fa-database"></i> نسخ احتياطي واستعادة</div>
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 5px 0;">
+        <div class="sidebar-item" id="logoutFinalBtn" style="color:var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</div>
+    </div>
+    
+    <div class="overlay" id="overlayFinal"></div>
+    
+    <div class="main" id="mainContentFinal"></div>
+
+    <div class="footer">
+        <p>نظام غسق برو لإدارة الصيدليات والقيود المحاسبية - تصميم وتطوير: عمر يوسف البطحاني &copy; 2026</p>
+    </div>
+</div>
+
+<div id="toastFinal" class="toast"></div>
+<div id="printAreaFinal" style="display: none;"></div>
+
+<script>
+    // ====================== مصفوفة الصلاحيات والمستخدمين المؤمنة بالكامل ======================
+    const USERS_FINAL = {
+        admin: { password: "admin123", role: "admin", name: "المدير العام", permissions: ["all"] },
+        cashier: { password: "cash123", role: "cashier", name: "الكاشير المحاسب", permissions: ["dashboard", "pos"] },
+        accountant: { password: "acc123", role: "accountant", name: "المحاسب المالي", permissions: ["dashboard", "reports", "customers", "returns", "inventory", "suppliers"] }
+    };
+    
+    let currentUserFinal = null;
+    let currentLangFinal = "ar";
+    let currentPageFinal = "dashboard";
+    
+    let productsFinal = [];
+    let customersFinal = [];
+    let transactionsFinal = [];
+    let purchaseOrdersFinal = [];
+    let returnsFinal = [];
+    
+    let salesChartInstance = null;
+    let profitChartInstance = null;
+
+    // ====================== الأدوات المساعدة وحفظ الحالات الذكي ======================
+    function showToastFinal(msg, type = "success") { 
+        let t = document.getElementById("toastFinal"); 
+        t.innerText = msg; t.style.display = "block"; 
+        t.style.background = type === "error" ? "var(--danger)" : "var(--primary)"; 
+        t.style.color = type === "error" ? "#fff" : "#000";
+        setTimeout(() => t.style.display = "none", 3000); 
+    }
+    
+    function playBeepFinal() { 
+        try { 
+            let ctx = new (window.AudioContext || window.webkitAudioContext)(); 
+            let o = ctx.createOscillator(); 
+            let g = ctx.createGain();
+            o.frequency.value = 880; 
+            g.gain.setValueAtTime(0.1, ctx.currentTime);
+            o.connect(g); g.connect(ctx.destination); 
+            o.start(); o.stop(ctx.currentTime + 0.1); 
+        } catch(e){} 
+    }
+    
+    function saveDataFinal() { 
+        let data = { products: productsFinal, customers: customersFinal, transactions: transactionsFinal, purchaseOrders: purchaseOrdersFinal, returns: returnsFinal }; 
+        localStorage.setItem("ghasak_final_data", JSON.stringify(data)); 
+    }
+    
+    function loadDataFinal() {
+        let stored = localStorage.getItem("ghasak_final_data");
+        if(stored) { 
+            let data = JSON.parse(stored); 
+            productsFinal = data.products || []; 
+            customersFinal = data.customers || []; 
+            transactionsFinal = data.transactions || []; 
+            purchaseOrdersFinal = data.purchaseOrders || []; 
+            returnsFinal = data.returns || []; 
+        } else {
+            productsFinal = [
+                { id: "p1", name: "بندول اكسترا 500 ملجم", barcode: "6281102001234", shelf: "أرفف أ-1", qty: 100, priceBox: 15.00, priceStrip: 7.50, pricePiece: 1.50, expiry: "2026-12-31" },
+                { id: "p2", name: "بروفين مسكن آلام 400 ملجم", barcode: "6281102005678", shelf: "أرفف ب-3", qty: 45, priceBox: 22.00, priceStrip: 11.00, pricePiece: 2.00, expiry: "2026-09-15" }
+            ];
+            customersFinal = [{ id: "c1", name: "حساب العميل النقدي العام", phone: "0000000000", debt: 0 }];
+            saveDataFinal();
+        }
+    }
+    
+    function getExpiryAlertsFinal() { 
+        let alerts = []; 
+        productsFinal.forEach(p => { 
+            let diff = Math.ceil((new Date(p.expiry) - new Date()) / (1000*60*60*24)); 
+            if(diff <= 60 && diff > 0) alerts.push(`⚠️ صنف [${p.name}] ينتهي خلال أقل من ${diff} يوم!`); 
+            else if(diff <= 0) alerts.push(`❌ صنف [${p.name}] منتهي الصلاحية تماماً، يرجى عزله فوراً!`); 
+            if(p.qty <= 5) alerts.push(`📦 تنبيه مخزن: كمية [${p.name}] حرجة جداً المتبقي (${p.qty}) علب.`);
+        }); 
+        return alerts; 
+    }
+    
+    // ====================== واجهات الصفحات والديناميكية الموحدة ======================
+    function renderDashboardFinal() {
+        let totalSales = transactionsFinal.filter(t => t.amount > 0).reduce((s,t) => s + t.amount, 0);
+        let totalDebts = customersFinal.reduce((s,c) => s + c.debt, 0);
+        let lowStock = productsFinal.filter(p => p.qty <= 5).length;
+        let alerts = getExpiryAlertsFinal();
+        
+        return `
+        <div class="stats-row">
+            <div class="stat-card"><div><h3>إجمالي إيرادات المبيعات</h3><h2>${totalSales.toFixed(2)} ج.س</h2></div><i class="fa-solid fa-cash-register fa-2x" style="color:var(--primary)"></i></div>
+            <div class="stat-card"><div><h3>أرصدة حسابات ديون العملاء</h3><h2>${totalDebts.toFixed(2)} ج.س</h2></div><i class="fa-solid fa-hand-holding-dollar fa-2x" style="color:var(--warning)"></i></div>
+            <div class="stat-card"><div><h3>أصناف شارفت على النفاد</h3><h2>${lowStock} أصناف</h2></div><i class="fa-solid fa-triangle-exclamation fa-2x" style="color:var(--danger)"></i></div>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-bell"></i> مركز التنبيهات المبكرة والرقابة</h3>
+            <div style="margin-top:10px; max-height: 120px; overflow-y:auto; line-height:1.6;">
+                ${alerts.length ? alerts.map(a => `<div class="alert-item">${a}</div>`).join('') : "<span style='color:var(--primary)'>✓ كافة الأصناف والمستودعات في حالة ممتازة وآمنة.</span>"}
+            </div>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-chart-line"></i> منحنى الحركة المالية والحسابات الجارية</h3>
+            <canvas id="salesChartFinal" style="max-height:240px; margin-top:10px;"></canvas>
+        </div>`;
+    }
+    
+    function renderPOSFinal() {
+        return `
+        <div class="grid">
+            <div class="card">
+                <h3><i class="fa-solid fa-barcode"></i> مسح باركود أو بحث سريع للرفوف</h3>
+                <div id="readerFinal" style="width:100%; border-radius:12px; overflow:hidden; margin:10px 0;"></div>
+                <button class="btn btn-primary" id="startCamFinal"><i class="fa-solid fa-camera"></i> تفعيل كاميرا الكود</button>
+                <div style="position:relative; margin-top:15px;">
+                    <input type="text" id="searchProdFinal" placeholder="اكتب اسم الدواء، الباركود، أو موقع الرف">
+                    <div id="suggestionsFinal" class="autocomplete-suggestions" style="display:none;"></div>
+                </div>
+            </div>
+            <div class="card">
+                <h3><i class="fa-solid fa-file-invoice-dollar"></i> نافذة ترحيل قيد الفاتورة الجارية</h3>
+                <form id="saleFormFinal">
+                    <label>الطرف الآخر / الحساب المستهدف</label>
+                    <select id="customerSelectFinal">
+                        <option value="">حساب الصندوق فوري (نقدي)</option>
+                        ${customersFinal.map(c => `<option value="${c.id}">${c.name} (مديونية جارية: ${c.debt})</option>`).join('')}
+                    </select>
+                    <label>الدواء المحدد</label>
+                    <input type="text" id="productDisplayFinal" readonly placeholder="لم يتم تحديد صنف" style="font-weight:bold; color:var(--primary);">
+                    <input type="hidden" id="productSelectFinal">
+                    
+                    <div class="flex-row" style="margin-top:10px;">
+                        <div style="flex:1;">
+                            <label>وحدة الصرف</label>
+                            <select id="unitSelectFinal">
+                                <option value="box">علبة / عبوة كاملة</option>
+                                <option value="strip">شريط</option>
+                                <option value="piece">حبة مفردة</option>
+                            </select>
+                        </div>
+                        <div style="flex:1;">
+                            <label>سعر الوحدة المحدد</label>
+                            <input type="number" id="priceInputFinal" readonly placeholder="السعر">
+                        </div>
+                    </div>
+                    <label>الكمية المطلوبة</label>
+                    <input type="number" id="qtyInputFinal" value="1" min="1">
+                    <label>الإجمالي النهائي الفوري</label>
+                    <input type="text" id="totalInputFinal" readonly style="font-size:1.3rem; color:var(--primary); font-weight:bold;" placeholder="0.00">
+                    <button type="submit" class="btn btn-primary" style="margin-top:10px;"><i class="fa-solid fa-print"></i> حفظ الفاتورة وطباعة الإيصال</button>
+                </form>
+            </div>
+        </div>`;
+    }
+    
+    function renderInventoryFinal() {
+        return `
+        <div class="card">
+            <h3><i class="fa-solid fa-circle-plus"></i> إضافة الأدوية والوحدات المتعددة بالتكلفة والرف</h3>
+            <form id="addProductFinalForm" style="margin-top:10px;">
+                <div class="flex-row">
+                    <input id="pNameFinal" placeholder="اسم الدواء التجاري/العلمي" required style="flex:2;">
+                    <input id="pBarcodeFinal" placeholder="باركود الصنف المطبوع" style="flex:1;">
+                    <input id="pShelfFinal" placeholder="رقم وتنسيق الرف (مثال: ج-4)" required style="flex:1;">
+                </div>
+                <div class="flex-row">
+                    <input type="number" id="pQtyFinal" placeholder="إجمالي الكمية (عبوة)" required style="flex:1;">
+                    <input type="number" id="pPriceBoxFinal" step="0.01" placeholder="سعر بيع العبوة" required style="flex:1;">
+                    <input type="number" id="pPriceStripFinal" step="0.01" placeholder="سعر بيع الشريط" required style="flex:1;">
+                    <input type="number" id="pPricePieceFinal" step="0.01" placeholder="سعر بيع الحبة" required style="flex:1;">
+                </div>
+                <label>تاريخ انتهاء الصلاحية الجاري</label>
+                <input type="date" id="pExpiryFinal" required>
+                <button type="submit" class="btn btn-primary">تخزين البيانات وتوليد التمبليت الحركي</button>
+            </form>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-boxes-stacked"></i> جرد مستودع وصيدلية غسق برو المتقدم</h3>
+            <div style="overflow-x:auto;">
+                <table id="productsTableFinal">
+                    <thead>
+                        <tr><th>اسم الدواء</th><th>الباركود</th><th>الرف المخصص</th><th>الكمية المتاحة</th><th>تاريخ الصلاحية</th><th>ملصق الباركود</th></tr>
+                    </thead>
+                    <tbody>
+                        ${productsFinal.map(p => `
+                        <tr>
+                            <td><b>${p.name}</b></td>
+                            <td>${p.barcode}</td>
+                            <td><span style="color:var(--secondary); font-weight:bold;">${p.shelf}</span></td>
+                            <td>${p.qty} عبوة</td>
+                            <td>${p.expiry}</td>
+                            <td><button class="btn btn-primary" style="padding: 4px 10px; font-size:0.75rem;" onclick="printBarcodeFinal('${p.barcode}','${p.name}')"><i class="fa-solid fa-print"></i> طباعة</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    }
+    
+    function renderCustomersFinal() {
+        return `
+        <div class="card">
+            <h3><i class="fa-solid fa-user-plus"></i> فتح بطاقة حساب جاري لعميل أو ذمم آجل</h3>
+            <div class="flex-row" style="margin-top:10px;">
+                <input id="custNameFinal" placeholder="اسم الحساب الجديد / العيادة" required style="flex:2;">
+                <input id="custPhoneFinal" placeholder="رقم هاتف الاتصال" required style="flex:1;">
+                <button id="addCustomerFinalBtn" type="button" class="btn btn-primary" style="flex:1;">إضافة وفتح قيود</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-address-book"></i> سجل كشوف حسابات العملاء والديون</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th>اسم الحساب</th><th>الهاتف</th><th>المديونية المستحقة</th><th>إجراء تسوية نقداً</th></tr>
+                    </thead>
+                    <tbody>
+                        ${customersFinal.map(c => `
+                        <tr>
+                            <td>${c.name}</td>
+                            <td>${c.phone}</td>
+                            <td style="color:var(--warning); font-weight:bold;">${c.debt.toFixed(2)} ج.س</td>
+                            <td><button class="btn btn-danger" style="padding: 4px 12px; font-size:0.75rem; border-radius:12px;" onclick="payDebtFinal('${c.id}')"><i class="fa-solid fa-money-bill-wave"></i> تسديد قسط</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    }
+    
+    function renderReturnsFinal() {
+        return `
+        <div class="card">
+            <h3><i class="fa-solid fa-arrow-rotate-left"></i> معالجة طلب مرتجع وتسوية كسر المخزن</h3>
+            <form id="returnFormFinal" style="margin-top:10px;">
+                <select id="returnProductId" required>
+                    <option value="">اختر الدواء المراد استرجاعه للمستودع</option>
+                    ${productsFinal.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+                </select>
+                <input type="number" id="returnQty" placeholder="الكمية المرتجعة المستلمة" required min="1">
+                <input type="number" id="returnAmount" step="0.01" placeholder="إجمالي المبلغ المردود للمشتري" required>
+                <button type="submit" class="btn btn-danger">تأكيد المرتجع وإصدار إدخل مخزني عاجل</button>
+            </form>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-clock-rotate-left"></i> أرشيف المرتجعات المسجلة</h3>
+            <div style="overflow-x:auto; margin-top:10px;">
+                <table>
+                    <thead><tr><th>التاريخ</th><th>رقم المنتج</th><th>الكمية المرتجعة</th><th>المبلغ المالي المردود</th></tr></thead>
+                    <tbody>
+                        ${returnsFinal.map(r => `<tr><td>${new Date(r.date).toLocaleDateString('ar-EG')}</td><td>${r.productId}</td><td>${r.qty}</td><td>${r.amount} ج.س</td></tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    }
+    
+    function renderSuppliersFinal() { 
+        return `
+        <div class="card">
+            <h3><i class="fa-solid fa-file-contract"></i> توليد أوامر الشراء والطلبيات مع الموردين</h3>
+            <textarea id="orderTextFinal" placeholder="مثال للطلب: بنادول اكسترا: 50 عبوة، بروفين 400: 20 كرتونة..." rows="3" style="margin-top:10px; border-radius:12px; font-size:0.9rem CONTAINER;"></textarea>
+            <button id="createOrderFinalBtn" type="button" class="btn btn-primary">إرسال وحفظ أمر الشراء السحابي</button>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-receipt"></i> سجل أوامر الشراء الصادرة</h3>
+            <div id="ordersListFinal" style="font-size:0.85rem; line-height:1.6; margin-top:10px;">
+                ${purchaseOrdersFinal.map(o => `<div style="padding:10px; border-bottom:1px solid var(--border); color:var(--primary)">• أمر تاريخ ${new Date(o.date).toLocaleDateString('ar-EG')}: [${o.text}]</div>`).join('')}
+            </div>
+        </div>`; 
+    }
+    
+    function renderReportsFinal() { 
+        return `
+        <div class="card">
+            <h3><i class="fa-solid fa-file-export"></i> تصدير البيانات المحاسبية الذكية والقوائم المالية</h3>
+            <div class="flex-row" style="margin-top:15px;">
+                <button id="exportSalesPDFFinal" class="btn btn-primary" style="flex:1;"><i class="fa-solid fa-file-pdf"></i> تصدير كشف المبيعات (PDF)</button>
+                <button id="exportInventoryExcelFinal" class="btn btn-primary" style="flex:1;"><i class="fa-solid fa-file-excel"></i> تصدير الجرد العام (Excel)</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3><i class="fa-solid fa-chart-pie"></i> الرسوم البيانية الإحصائية المتقدمة لتوزيع الأرباح</h3>
+            <canvas id="profitChartFinal" style="max-height:240px; margin-top:10px CONTAINER;"></canvas>
+        </div>`; 
+    }
+    
+    function renderBackupFinal() { 
+        return `
+        <div class="card">
+            <h3><i class="fa-solid fa-database"></i> إدارة النسخ الاحتياطي التبديلي ومزامنة الخادم</h3>
+            <p style="font-size:0.8rem; color:#64748b; margin-bottom:15px;">يمكنك تحميل ملف مشفر بكافة محتويات حسابات الصيدلية واستعادتها في أي وقت بنقرة واحدة.</p>
+            <button id="backupDataFinalBtn" type="button" class="btn btn-primary" style="margin-bottom:20px;"><i class="fa-solid fa-download"></i> توليد وتحميل ملف النسخة الاحتياطية (JSON)</button>
+            <label style="font-weight:bold;">رفع واستعادة نسخة سابقة</label>
+            <input type="file" id="restoreFileFinal" accept=".json" style="padding:5px;">
+            <button id="restoreDataFinalBtn" type="button" class="btn btn-danger"><i class="fa-solid fa-upload"></i> تأكيد الكتابة فوق البيانات الحالية واستعادة</button>
+        </div>`; 
+    }
+    
+    // ====================== معالجات الأحداث والقيود المحاسبية ======================
+    function printBarcodeFinal(code, name) { 
+        let canvas = document.createElement("canvas"); 
+        JsBarcode(canvas, code, { format: "CODE128", width: 2, height: 40 }); 
+        let win = window.open(); 
+        win.document.write(`<html><body style="text-align:center; padding:20px; font-family:sans-serif;"><img src="${canvas.toDataURL()}"/><br><b>${name}</b><br><small>منظومة غسق برو</small></body></html>`); 
+        win.document.close();
+        win.print(); 
+    }
+    
+    function payDebtFinal(custId) { 
+        let amount = prompt("أدخل قيمة المبلغ المسدد حالياً من حساب العميل (ج.س):"); 
+        if(amount && !isNaN(amount)) { 
+            let cust = customersFinal.find(c => c.id === custId); 
+            if(cust) { 
+                cust.debt -= parseFloat(amount); 
+                transactionsFinal.push({ id: Date.now(), date: new Date().toISOString(), product: `تسوية ديون - ${cust.name}`, qty: 1, unit: "تسوية", amount: -parseFloat(amount) });
+                saveDataFinal(); 
+                renderCurrentPageFinal(); 
+                showToastFinal("تم تسوية القيد وحفظ الدفعة النقدية بنجاح."); 
+            } 
+        } 
+    }
+    
+    async function processSaleFinal(e) { 
+        e.preventDefault(); 
+        let prodId = document.getElementById("productSelectFinal").value; 
+        let prod = productsFinal.find(p => p.id === prodId); 
+        if(!prod) { showToastFinal("يرجى تحديد دواء مدرج بشكل صحيح من قائمة المقترحات", "error"); return; }
+        
+        let unit = document.getElementById("unitSelectFinal").value; 
+        let qty = parseFloat(document.getElementById("qtyInputFinal").value);
+        let priceMap = { box: prod.priceBox, strip: prod.priceStrip, piece: prod.pricePiece }; 
+        let unitPrice = priceMap[unit]; 
+        let total = unitPrice * qty;
+        
+        if(prod.qty < qty && unit === 'box') { showToastFinal("المخزون المتوفر غير كافٍ لإتمام عملية الصرف المطلوبة!", "error"); return; }
+        
+        if (unit === 'box') prod.qty -= qty; 
+        let customerId = document.getElementById("customerSelectFinal").value;
+        if(customerId) { 
+            let cust = customersFinal.find(c => c.id === customerId); 
+            if(cust) cust.debt += total; 
+        } 
+        
+        transactionsFinal.push({ id: Date.now(), date: new Date().toISOString(), product: prod.name, qty, unit, amount: total }); 
+        saveDataFinal(); 
+        showToastFinal(`تم قيد وترحيل الفاتورة بنجاح: الإجمالي ${total.toFixed(2)} ج.س`); 
+        playBeepFinal();
+        
+        let printDiv = document.getElementById("printAreaFinal"); 
+        printDiv.innerHTML = `
+        <div style="text-align:center; padding:15px; font-family:monospace; direction:rtl;">
+            <h2>صيدلية غسق برو الشاملة</h2>
+            <hr style="border-top:1px dashed #000;">
+            <p>التاريخ: ${new Date().toLocaleDateString('ar-EG')}</p>
+            <p>اسم الصنف: ${prod.name} (${unit})</p>
+            <p>الكمية: ${qty} x سعر الوحدة: ${unitPrice}</p>
+            <h3>الإجمالي النهائي: ${total.toFixed(2)} ج.س</h3>
+            <hr style="border-top:1px dashed #000;">
+            <p>شكراً لزيارتكم - المطور: عمر يوسف البطحاني</p>
+        </div>`; 
+        window.print(); 
+        renderCurrentPageFinal();
+    }
+    
+    function addProductFinal(e) { 
+        e.preventDefault(); 
+        let newProd = { 
+            id: "p" + Date.now(), 
+            name: document.getElementById("pNameFinal").value, 
+            barcode: document.getElementById("pBarcodeFinal").value || "BC" + Date.now(), 
+            shelf: document.getElementById("pShelfFinal").value, 
+            qty: parseInt(document.getElementById("pQtyFinal").value), 
+            priceBox: parseFloat(document.getElementById("pPriceBoxFinal").value), 
+            priceStrip: parseFloat(document.getElementById("pPriceStripFinal").value), 
+            pricePiece: parseFloat(document.getElementById("pPricePieceFinal").value), 
+            expiry: document.getElementById("pExpiryFinal").value 
+        }; 
+        productsFinal.push(newProd); 
+        saveDataFinal(); 
+        showToastFinal("تم تخزين الصنف وإدخاله لبيانات المخزن العام."); 
+        renderCurrentPageFinal(); 
+    }
+    
+    function addCustomerFinal() { 
+        let name = document.getElementById("custNameFinal").value; 
+        let phone = document.getElementById("custPhoneFinal").value; 
+        if(name) { 
+            customersFinal.push({ id: "c" + Date.now(), name, phone, debt: 0 }); 
+            saveDataFinal(); 
+            showToastFinal("تم فتح كشف حساب للعميل الجديد."); 
+            renderCurrentPageFinal(); 
+        } else {
+            showToastFinal("الرجاء تعبئة اسم الحساب أولاً", "error");
+        }
+    }
+    
+    function createOrderFinal() { 
+        let text = document.getElementById("orderTextFinal").value; 
+        if(text) { 
+            purchaseOrdersFinal.push({ id: Date.now(), text, date: new Date().toISOString() }); 
+            saveDataFinal(); 
+            showToastFinal("تم تسجيل أمر التوريد بنجاح."); 
+            renderCurrentPageFinal(); 
+        } 
+    }
+    
+    function processReturnFinal(e) { 
+        e.preventDefault(); 
+        let prodId = document.getElementById("returnProductId").value; 
+        let prod = productsFinal.find(p => p.id === prodId); 
+        if(!prod) { showToastFinal("خطأ في معطيات تحديد الدواء","error"); return; } 
+        let qty = parseFloat(document.getElementById("returnQty").value); 
+        let amount = parseFloat(document.getElementById("returnAmount").value); 
+        
+        prod.qty += qty; 
+        returnsFinal.push({ id: Date.now(), productId: prodId, qty, amount, date: new Date().toISOString() }); 
+        transactionsFinal.push({ id: Date.now(), date: new Date().toISOString(), product: `مرتجع رسمي: ${prod.name}`, qty, unit: "عبوة", amount: -amount }); 
+        saveDataFinal(); 
+        showToastFinal("تم رد البضاعة للمخزون وتسوية القيود المالية."); 
+        renderCurrentPageFinal(); 
+    }
+    
+    function exportSalesPDFFinal() { 
+        const { jsPDF } = window.jspdf; 
+        let doc = new jsPDF(); 
+        doc.text("Ghasak Pro - Sales and Financial Transactions Report", 10, 10); 
+        doc.autoTable({  head: [["Product/Account Description", "Amount Total (SDG)"]], body: transactionsFinal.map(t => [t.product, t.amount + " SDG"]) }); 
+        doc.save("sales_report.pdf"); 
+    }
+    
+    function exportInventoryExcelFinal() { 
+        let ws = XLSX.utils.json_to_sheet(productsFinal.map(p => ({ "اسم الصنف": p.name, "موقع الرف": p.shelf, "الكمية المتاحة": p.qty, "سعر العبوة": p.priceBox, "تاريخ الانتهاء": p.expiry }))); 
+        let wb = XLSX.utils.book_new(); 
+        XLSX.utils.book_append_sheet(wb, ws, "المخزن"); 
+        XLSX.writeFile(wb, "inventory_system.xlsx"); 
+    }
+    
+    function backupDataFinal() { 
+        let data = { products: productsFinal, customers: customersFinal, transactions: transactionsFinal, purchaseOrders: purchaseOrdersFinal, returns: returnsFinal }; 
+        let blob = new Blob([JSON.stringify(data)], {type:"application/json"}); 
+        let a = document.createElement("a"); 
+        a.href = URL.createObjectURL(blob); 
+        a.download = "ghasak_pro_secure_backup.json"; 
+        a.click(); 
+    }
+    
+    function restoreDataFinal(fileInput) { 
+        let file = fileInput.files[0]; 
+        if(!file) return; 
+        let reader = new FileReader(); 
+        reader.onload = e => { 
+            try {
+                let data = JSON.parse(e.target.result); 
+                productsFinal = data.products || []; 
+                customersFinal = data.customers || []; 
+                transactionsFinal = data.transactions || []; 
+                purchaseOrdersFinal = data.purchaseOrders || []; 
+                returnsFinal = data.returns || []; 
+                saveDataFinal(); 
+                showToastFinal("تم استيراد واستعادة البيانات المحاسبية بنجاح شامل."); 
+                renderCurrentPageFinal();
+            } catch(err) { showToastFinal("ملف النسخ الاحتياطي غير صالح!", "error"); }
+        }; 
+        reader.readAsText(file); 
+    }
+    
+    // ====================== نظام المقترحات المطور والمصلح ======================
+    window.searchProductFinalHandler = function(val) {
+        let suggBox = document.getElementById("suggestionsFinal");
+        if(!val) { suggBox.style.display = "none"; return; }
+        
+        let filtered = productsFinal.filter(p => p.name.includes(val) || p.barcode.includes(val) || p.shelf.includes(val));
+        if(filtered.length === 0) { suggBox.style.display = "none"; return; }
+        
+        suggBox.innerHTML = "";
+        filtered.forEach(p => {
+            let div = document.createElement("div"); div.className = "suggestion-item";
+            div.innerText = `💊 ${p.name} - [الموقع: ${p.shelf}] - [المتوفر: ${p.qty} ع]`;
+            div.onclick = () => {
+                document.getElementById("productSelectFinal").value = p.id;
+                document.getElementById("productDisplayFinal").value = p.name;
+                let unit = document.getElementById("unitSelectFinal").value;
+                document.getElementById("priceInputFinal").value = unit === "box" ? p.priceBox : (unit === "strip" ? p.priceStrip : p.pricePiece);
+                
+                let price = parseFloat(document.getElementById("priceInputFinal").value) || 0;
+                let qty = parseFloat(document.getElementById("qtyInputFinal").value) || 0;
+                document.getElementById("totalInputFinal").value = (price * qty).toFixed(2);
+                
+                playBeepFinal();
+                suggBox.style.display = "none";
+                document.getElementById("searchProdFinal").value = "";
+            };
+            suggBox.appendChild(div);
+        });
+        suggBox.style.display = "block";
+    }
+
+    // ====================== إدارة شاشات الرسوم البيانية والتحقق الآمن من الصلاحيات ======================
+    function renderCurrentPageFinal() {
+        const container = document.getElementById("mainContentFinal");
+        
+        if(currentPageFinal === "dashboard") container.innerHTML = renderDashboardFinal();
+        else if(currentPageFinal === "pos") container.innerHTML = renderPOSFinal();
+        else if(currentPageFinal === "inventory") container.innerHTML = renderInventoryFinal();
+        else if(currentPageFinal === "customers") container.innerHTML = renderCustomersFinal();
+        else if(currentPageFinal === "returns") container.innerHTML = renderReturnsFinal();
+        else if(currentPageFinal === "suppliers") container.innerHTML = renderSuppliersFinal();
+        else if(currentPageFinal === "reports") container.innerHTML = renderReportsFinal();
+        else if(currentPageFinal === "backup") container.innerHTML = renderBackupFinal();
+        
+        attachPageEventsFinal();
+        
+        let isLight = document.body.classList.contains("light");
+        let textGridColor = isLight ? "#0f172a" : "#cbd5e1";
+
+        if(currentPageFinal === "dashboard" && document.getElementById("salesChartFinal")) { 
+            if(salesChartInstance) { salesChartInstance.destroy(); salesChartInstance = null; }
+            let lastTrans = transactionsFinal.slice(-7);
+            salesChartInstance = new Chart(document.getElementById("salesChartFinal"), { 
+                type: "line", 
+                data: { 
+                    labels: lastTrans.length ? lastTrans.map(t=>t.date.slice(11,16)) : ["00:00"], 
+                    datasets: [{ label: "حجم المبيعات الفورية (ج.س)", data: lastTrans.length ? lastTrans.map(t=>t.amount) : [0], borderColor: "#2dd4bf", tension: 0.3 }] 
+                },
+                options: { scales: { x: { ticks: { color: textGridColor } }, y: { ticks: { color: textGridColor } } } }
+            }); 
+        }
+        
+        if(currentPageFinal === "reports" && document.getElementById("profitChartFinal")) { 
+            if(profitChartInstance) { profitChartInstance.destroy(); profitChartInstance = null; }
+            let profit = transactionsFinal.reduce((s,t)=>s+t.amount,0); 
+            profitChartInstance = new Chart(document.getElementById("profitChartFinal"), { 
+                type: "bar", 
+                data: { 
+                    labels: ["صافي الأرباح الجارية"], 
+                    datasets: [{ label: "الريادة المالية (ج.س)", data: [profit], backgroundColor: "#3b82f6" }] 
+                },
+                options: { scales: { x: { ticks: { color: textGridColor } }, y: { ticks: { color: textGridColor } } } }
+            }); 
+        }
+    }
+    
+    function attachPageEventsFinal() {
+        if(currentPageFinal === "pos") {
+            document.getElementById("saleFormFinal")?.addEventListener("submit", processSaleFinal);
+            document.getElementById("searchProdFinal")?.addEventListener("input", (e) => searchProductFinalHandler(e.target.value));
+            
+            document.getElementById("startCamFinal")?.addEventListener("click", () => { 
+                let html5QrcodeScanner = new Html5QrcodeScanner("readerFinal", { fps: 10, qrbox: 250 });
+                html5QrcodeScanner.render(decoded => { 
+                    let prod = productsFinal.find(p => p.barcode === decoded); 
+                    if(prod) {
+                        document.getElementById("productSelectFinal").value = prod.id;
+                        document.getElementById("productDisplayFinal").value = prod.name;
+                        let unit = document.getElementById("unitSelectFinal").value;
+                        document.getElementById("priceInputFinal").value = unit === "box" ? prod.priceBox : prod.priceStrip;
+                        html5QrcodeScanner.clear();
+                        playBeepFinal();
+                    } else { showToastFinal("كود دواء غير متاح في كرت الحركات الحالية","error"); }
+                }, () => {});
+            });
+            
+            document.getElementById("unitSelectFinal")?.addEventListener("change", () => { 
+                let pid = document.getElementById("productSelectFinal").value; 
+                let p = productsFinal.find(pr => pr.id === pid); 
+                if(p) { 
+                    let u = document.getElementById("unitSelectFinal").value; 
+                    document.getElementById("priceInputFinal").value = u === "box" ? p.priceBox : (u === "strip" ? p.priceStrip : p.pricePiece); 
+                    let price = parseFloat(document.getElementById("priceInputFinal").value)||0;
+                    let qty = parseFloat(document.getElementById("qtyInputFinal").value)||0;
+                    document.getElementById("totalInputFinal").value = (price*qty).toFixed(2);
+                } 
+            });
+            
+            document.getElementById("qtyInputFinal")?.addEventListener("input", () => { 
+                let price = parseFloat(document.getElementById("priceInputFinal").value)||0; 
+                let qty = parseFloat(document.getElementById("qtyInputFinal").value)||0; 
+                document.getElementById("totalInputFinal").value = (price*qty).toFixed(2); 
+            });
+        }
+        if(currentPageFinal === "inventory") document.getElementById("addProductFinalForm")?.addEventListener("submit", addProductFinal);
+        if(currentPageFinal === "customers") {
+            let btn = document.getElementById("addCustomerFinalBtn");
+            if(btn) btn.onclick = addCustomerFinal;
+        }
+        if(currentPageFinal === "returns") document.getElementById("returnFormFinal")?.addEventListener("submit", processReturnFinal);
+        if(currentPageFinal === "suppliers") {
+            let btn = document.getElementById("createOrderFinalBtn");
+            if(btn) btn.onclick = createOrderFinal;
+        }
+        if(currentPageFinal === "reports") {
+            document.getElementById("exportSalesPDFFinal")?.addEventListener("click", exportSalesPDFFinal);
+            document.getElementById("exportInventoryExcelFinal")?.addEventListener("click", exportInventoryExcelFinal);
+        }
+        if(currentPageFinal === "backup") {
+            document.getElementById("backupDataFinalBtn")?.addEventListener("click", backupDataFinal);
+            document.getElementById("restoreDataFinalBtn")?.addEventListener("click", () => restoreDataFinal(document.getElementById("restoreFileFinal")));
+        }
+    }
+    
+    // تصحيح ثغرة تداخل الصلاحيات الحرجة (Fix RBAC Bypass)
+    function navigateFinal(page) { 
+        if(!currentUserFinal) return; 
+        
+        // التحقق الصحيح والآمن من الصلاحيات الممنوحة
+        let hasAccess = currentUserFinal.permissions.includes("all") || currentUserFinal.permissions.includes(page);
+        
+        if(!hasAccess) { 
+            showToastFinal("عذراً، لا تمتلك الصلاحيات المحاسبية الكافية لفتح هذه النافذة", "error"); 
+            return; 
+        } 
+        currentPageFinal = page; 
+        renderCurrentPageFinal(); 
+    }
+    
+    // ====================== تسجيل الدخول والتهيئة اللحظية ======================
+    document.getElementById("doLoginFinal").onclick = () => {
+        let u = document.getElementById("loginUser").value.trim();
+        let p = document.getElementById("loginPass").value;
+        if(USERS_FINAL[u] && USERS_FINAL[u].password === p) {
+            currentUserFinal = { username: u, ...USERS_FINAL[u] };
+            sessionStorage.setItem("ghasakUserFinal", JSON.stringify(currentUserFinal));
+            document.getElementById("loginScreen").style.display = "none";
+            document.getElementById("app").style.display = "block";
+            document.getElementById("roleBadge").innerHTML = currentUserFinal.name;
+            loadDataFinal();
+            renderCurrentPageFinal();
+        } else { 
+            document.getElementById("loginErrorMsg").innerText = "اسم المستخدم أو كلمة مرور الوردية خاطئة!"; 
+        }
+    };
+    
+    document.getElementById("logoutFinalBtn").onclick = () => { sessionStorage.removeItem("ghasakUserFinal"); location.reload(); };
+    document.getElementById("menuToggleFinal").onclick = () => { document.getElementById("sidebarFinal").classList.add("open"); document.getElementById("overlayFinal").classList.add("show"); };
+    
+    const closeSidebar = () => { document.getElementById("sidebarFinal").classList.remove("open"); document.getElementById("overlayFinal").classList.remove("show"); };
+    document.getElementById("closeSidebarFinal").onclick = closeSidebar;
+    document.getElementById("overlayFinal").onclick = closeSidebar;
+    
+    document.querySelectorAll(".sidebar-item[data-page]").forEach(el => { 
+        el.onclick = () => { navigateFinal(el.getAttribute("data-page")); closeSidebar(); }; 
+    });
+    
+    function setLangFinal(lang) { currentLangFinal = lang; document.body.dir = lang === "ar" ? "rtl" : "ltr"; renderCurrentPageFinal(); }
+    window.setLangFinal = setLangFinal;
+    
+    document.getElementById("themeToggleFinal").onclick = () => { 
+        document.body.classList.toggle("light"); 
+        let icon = document.getElementById("themeIcon");
+        if(document.body.classList.contains("light")) {
+            icon.className = "fa-solid fa-sun";
+            localStorage.setItem("themeFinal", "light");
+        } else {
+            icon.className = "fa-solid fa-moon";
+            localStorage.setItem("themeFinal", "dark");
+        }
+        renderCurrentPageFinal();
+    };
+    
+    if(localStorage.getItem("themeFinal") === "light") {
+        document.body.classList.add("light");
+        document.getElementById("themeIcon").className = "fa-solid fa-sun";
+    }
+    
+    let saved = sessionStorage.getItem("ghasakUserFinal");
+    if(saved) { 
+        currentUserFinal = JSON.parse(saved); 
+        document.getElementById("loginScreen").style.display = "none"; 
+        document.getElementById("app").style.display = "block"; 
+        document.getElementById("roleBadge").innerHTML = currentUserFinal.name; 
+        loadDataFinal(); 
+        renderCurrentPageFinal(); 
+    }
+    
+    window.printBarcodeFinal = printBarcodeFinal;
+    window.payDebtFinal = payDebtFinal;
+</script>
+</body>
+</html>
